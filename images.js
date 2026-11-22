@@ -24,75 +24,115 @@ const accessToken = process.env.BRIDGE_API_TOKEN;
 const PARCELS_ROOT_FOLDER_ID = "1dZnLEUjDYm7JiUNu3pJyKiyPlCOXWHm1";
 const STRATA_ROOT_FOLDER_ID = "1OHeWfV64XGXc_cZwXxu0sHReVm4hioVr";
 
-// WebP roots are resolved by name at runtime (see storeImagesInDrive).
+// WebP roots are resolved by name at runtime (see storeImagesInDrive) and must
+// live directly inside the "Squamish Real Estate" Drive folder. They are never
+// auto-created: a missing folder means a sharing/location problem, and guessing
+// a location is what scattered listings into duplicate trees in the past.
 let parcelsWebpRootId = null;
 let strataWebpRootId = null;
 
-async function resolveRootFolderId(desiredName, preferredParentId) {
-  const find = (q) =>
-    withRetry(() =>
-      drive.files.list({
-        q,
-        fields: "files(id,name,parents,mimeType)",
-        pageSize: 100,
-        supportsAllDrives: true,
-        includeItemsFromAllDrives: true,
-      }),
-    ).then((res) => res.data.files || []);
+// Listings with permanently dead source media (e.g. R2873613: all 22 media
+// URLs return 403 from the CDN). They are not marked "synced" — the images
+// genuinely don't exist — but they are skipped so every run stops re-fetching
+// dead links. Extend/override with the SKIP_LISTING_IDS env var (comma-separated).
+const SKIP_LISTING_IDS = new Set(
+  (process.env.SKIP_LISTING_IDS || "R2873613")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean),
+);
 
-  const allWebpFolders = await find(
-    `name contains 'Webp' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+// Split freshly-fetched listings into processable vs known-dead-media skips.
+function partitionListings(raws) {
+  const skipped = raws.filter((raw) =>
+    SKIP_LISTING_IDS.has(String(raw.ListingId)),
   );
-  const candidates = allWebpFolders.filter(
-    (f) => f.name.trim().toLowerCase() === desiredName.trim().toLowerCase(),
+  const processable = raws.filter(
+    (raw) => !SKIP_LISTING_IDS.has(String(raw.ListingId)),
+  );
+  return { processable, skipped };
+}
+
+async function findDriveFiles(q) {
+  const res = await withRetry(() =>
+    drive.files.list({
+      q,
+      fields: "files(id,name,parents,mimeType)",
+      pageSize: 100,
+      supportsAllDrives: true,
+      includeItemsFromAllDrives: true,
+    }),
+  );
+  return res.data.files || [];
+}
+
+// Pure selection logic: the WebP root must live directly inside the
+// "Squamish Real Estate" root. A same-named folder anywhere else is a leftover
+// from an earlier mis-run and is an explicit error, never silently picked.
+function selectWebpRootFolder(desiredName, visibleFolders, expectedParentId) {
+  const candidates = visibleFolders.filter(
+    (f) =>
+      f.mimeType === "application/vnd.google-apps.folder" &&
+      f.name.trim().toLowerCase() === desiredName.trim().toLowerCase(),
+  );
+  const matches = candidates.filter((c) =>
+    (c.parents || []).includes(expectedParentId),
   );
 
-  if (!candidates.length) {
+  if (matches.length === 1) return matches[0];
+
+  if (matches.length > 1) {
+    throw new Error(
+      `Multiple '${desiredName}' folders live directly inside the 'Squamish Real Estate' root: ${matches
+        .map((m) => m.id)
+        .join(", ")}. Remove the duplicate and re-run.`,
+    );
+  }
+
+  const strays = candidates.filter(
+    (c) => !(c.parents || []).includes(expectedParentId),
+  );
+  const strayDetail = strays.length
+    ? ` Same-named folders exist OUTSIDE the root (leftovers from earlier mis-runs, do NOT use them): ${strays
+        .map((c) => `${c.id} (parent ${(c.parents || []).join("|") || "unknown"})`)
+        .join(", ")}.`
+    : "";
+  throw new Error(
+    `WebP root folder '${desiredName}' not found directly inside 'Squamish Real Estate' (id ${expectedParentId}) or not shared with the sync account.${strayDetail}`,
+  );
+}
+
+async function resolveRootFolderId(desiredName, squamishRootId) {
+  const visible = await findDriveFiles(
+    `name contains '${escapeDriveQuery(desiredName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+  );
+
+  try {
+    const pick = selectWebpRootFolder(desiredName, visible, squamishRootId);
+    console.log(`Resolved WebP root '${desiredName}' -> folder id ${pick.id}`);
+    return pick.id;
+  } catch (err) {
     // Diagnostics: show what WebP-ish folders exist and what the legacy roots contain
     console.log(
-      `WebP folders visible to this account: ${allWebpFolders.map((f) => `'${f.name}' (id ${f.id})`).join(", ") || "NONE"}`,
+      `WebP folders visible to this account: ${visible.map((f) => `'${f.name}' (id ${f.id})`).join(", ") || "NONE"}`,
     );
     for (const [label, legacyId] of [
       ["Parcels", PARCELS_ROOT_FOLDER_ID],
       ["Strata", STRATA_ROOT_FOLDER_ID],
     ]) {
       try {
-        const kids = (await find(`'${legacyId}' in parents and trashed=false`))
-          .filter((k) => k.mimeType === "application/vnd.google-apps.folder");
+        const kids = (
+          await findDriveFiles(`'${legacyId}' in parents and trashed=false`)
+        ).filter((k) => k.mimeType === "application/vnd.google-apps.folder");
         console.log(`${label} root folder children: ${kids.map((k) => `'${k.name}'`).join(", ") || "(none)"}`);
       } catch (e) {
         console.log(`${label} root children: <error: ${e.message}>`);
       }
     }
-    console.log(
-      `Creating WebP root folder '${desiredName}' inside the legacy root...`,
+    throw new Error(
+      `${err.message} Share the folder that lives directly under 'Squamish Real Estate' with the sync account (Editor) and re-run.`,
     );
-    const folder = await withRetry(() =>
-      drive.files.create({
-        requestBody: {
-          name: desiredName,
-          mimeType: "application/vnd.google-apps.folder",
-          parents: [preferredParentId],
-        },
-        fields: "id",
-        supportsAllDrives: true,
-      }),
-    );
-    console.log(
-      `Created WebP root '${desiredName}' -> folder id ${folder.data.id}`,
-    );
-    return folder.data.id;
   }
-
-  const pick =
-    candidates.find((c) => (c.parents || [])[0] === preferredParentId) ||
-    candidates[0];
-
-  console.log(
-    `Resolved WebP root '${desiredName}' -> folder id ${pick.id}` +
-      (candidates.length > 1 ? ` (${candidates.length} candidates)` : ""),
-  );
-  return pick.id;
 }
 
 // ------------------------------------
@@ -423,9 +463,19 @@ async function processListingsCategory(configs, trackName) {
   );
 
   const combinedListings = allFetchedData.flat();
-  const unProcessedListings = combinedListings.filter(
+  const freshListings = combinedListings.filter(
     (raw) => !syncedListings.has(String(raw.ListingId)),
   );
+
+  const { processable, skipped } = partitionListings(freshListings);
+  if (skipped.length) {
+    console.log(
+      `\n[${trackName}] Skipping ${skipped.length} listing(s) with known-dead media: ${skipped
+        .map((r) => r.ListingId)
+        .join(", ")}`,
+    );
+  }
+  const unProcessedListings = processable;
 
   console.log(
     `\n[${trackName}] Fetch complete. Found ${unProcessedListings.length} new listings.`,
@@ -479,9 +529,37 @@ async function processListingsCategory(configs, trackName) {
 // ------------------------------------
 // 7. Main Execution (Two Parallel Tracks)
 // ------------------------------------
-// The WebP folders live in the root "Squamish Real Estate" Drive folder.
-// We discover that root by looking at the parent of the legacy Parcels folder.
+// The WebP folders live directly inside the root "Squamish Real Estate" Drive
+// folder. Resolution order: SQUAMISH_ROOT_FOLDER_ID env override → folder named
+// exactly "Squamish Real Estate" → parent of the legacy Parcels folder. If none
+// work, throw. Never fall back to the legacy Parcels folder itself — that is
+// what recreated the WebP roots inside the legacy tree.
 async function resolveSquamishRootId() {
+  if (process.env.SQUAMISH_ROOT_FOLDER_ID) {
+    console.log(
+      `Using SQUAMISH_ROOT_FOLDER_ID override: ${process.env.SQUAMISH_ROOT_FOLDER_ID}`,
+    );
+    return process.env.SQUAMISH_ROOT_FOLDER_ID;
+  }
+
+  const named = (
+    await findDriveFiles(
+      "name contains 'Squamish Real Estate' and mimeType='application/vnd.google-apps.folder' and trashed=false",
+    )
+  ).filter((f) => f.name.trim().toLowerCase() === "squamish real estate");
+
+  if (named.length === 1) {
+    console.log(`Resolved 'Squamish Real Estate' root by name: ${named[0].id}`);
+    return named[0].id;
+  }
+  if (named.length > 1) {
+    throw new Error(
+      `Multiple folders named 'Squamish Real Estate' are visible to the sync account: ${named
+        .map((f) => f.id)
+        .join(", ")}. Share only the real one, or set SQUAMISH_ROOT_FOLDER_ID to disambiguate.`,
+    );
+  }
+
   try {
     const res = await withRetry(() =>
       drive.files.get({
@@ -491,13 +569,22 @@ async function resolveSquamishRootId() {
       }),
     );
     const parent = (res.data.parents || [])[0];
-    if (parent) return parent;
+    if (parent) {
+      console.log(
+        `Resolved 'Squamish Real Estate' root via legacy Parcels parent: ${parent}`,
+      );
+      return parent;
+    }
+    console.warn("Legacy Parcels folder has no visible parent.");
   } catch (err) {
     console.warn(
-      `Could not resolve 'Squamish Real Estate' root (${err.message}). Falling back to legacy Parcels root as parent.`,
+      `Could not derive 'Squamish Real Estate' root from the legacy Parcels folder (${err.message}).`,
     );
   }
-  return PARCELS_ROOT_FOLDER_ID;
+
+  throw new Error(
+    "Could not resolve the 'Squamish Real Estate' root folder: no folder with that name is visible to the sync account and SQUAMISH_ROOT_FOLDER_ID is not set. Share the root folder (Viewer is enough) with the sync account, or set SQUAMISH_ROOT_FOLDER_ID, then re-run.",
+  );
 }
 
 async function storeImagesInDrive() {
@@ -548,8 +635,20 @@ async function storeImagesInDrive() {
     console.log("\nFULL SYNC COMPLETE");
   } catch (err) {
     console.error("Sync failed:", err.message);
+    // Fail the CI run instead of exiting 0 with a hidden error
+    process.exitCode = 1;
   }
 }
 
-// Execute the script
-storeImagesInDrive();
+// Execute the script when run directly (node images.js), not when required by tests
+if (require.main === module) {
+  storeImagesInDrive();
+}
+
+module.exports = {
+  selectWebpRootFolder,
+  resolveRootFolderId,
+  resolveSquamishRootId,
+  partitionListings,
+  SKIP_LISTING_IDS,
+};

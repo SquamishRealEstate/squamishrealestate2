@@ -31,6 +31,8 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          SQUAMISH_ROOT_FOLDER_ID: ${{ secrets.SQUAMISH_ROOT_FOLDER_ID }}
+          SKIP_LISTING_IDS: ${{ secrets.SKIP_LISTING_IDS }}
         run: node images.js 
 
       # 🌟 NEW: This step saves the updated JSON file back to your GitHub repository
