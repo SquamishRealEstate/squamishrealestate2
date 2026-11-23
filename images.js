@@ -596,14 +596,8 @@ async function storeImagesInDrive() {
 
     const squamishRootId = await resolveSquamishRootId();
 
-    parcelsWebpRootId = await resolveRootFolderId(
-      "Parcels Webp 1",
-      squamishRootId,
-    );
-    strataWebpRootId = await resolveRootFolderId(
-      "Strata Webp 1",
-      squamishRootId,
-    );
+    parcelsWebpRootId = await resolveRootFolderId("Parcels WebP", squamishRootId);
+    strataWebpRootId = await resolveRootFolderId("Strata WebP", squamishRootId);
 
     const parcelsConfigs = [
       { type: "detached", apiFilter: "Residential Detached", fields: fields },
