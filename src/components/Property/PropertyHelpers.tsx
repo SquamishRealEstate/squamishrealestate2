@@ -1700,7 +1700,7 @@ export const ReviewForm = ({
               value={formData.reviewText}
               onChange={handleInputChange}
               rows={4}
-              placeholder="Layout, neighborhood, condition..."
+              placeholder="Layout, neighbourhood, condition..."
               className={
                 getFieldStatus(validations.reviewText, formData.reviewText)
                   .className

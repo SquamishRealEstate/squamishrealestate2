@@ -55,7 +55,7 @@ export default function Navbar() {
             className="text-sm font-medium hover:text-primary transition-colors"
             target="_blank"
           >
-            Neighborhoods
+            Neighbourhoods
           </a>
           <a
             href="/blogs"
@@ -134,7 +134,7 @@ export default function Navbar() {
             onClick={() => setIsMenuOpen(false)}
             className="px-4 py-3 text-base font-medium text-slate-700 hover:bg-slate-50 rounded-lg"
           >
-            Neighborhoods
+            Neighbourhoods
           </a>
           <a
             href="/blogs"

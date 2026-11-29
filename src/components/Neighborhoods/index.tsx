@@ -109,7 +109,7 @@ export default function Neighborhoods() {
             Explore Squamish
           </h2>
           <div className="text-sm uppercase tracking-widest text-primary font-bold mb-3">
-            Sectors & Neighborhoods
+            Sectors & Neighbourhoods
           </div>
           {/* Decorative divider fading from primary (Forest Green) to accent (Cedar) */}
           <span className="block w-20 h-1 bg-gradient-to-r from-primary to-accent rounded mx-auto sm:mx-0 mb-4"></span>
