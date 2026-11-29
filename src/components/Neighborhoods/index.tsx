@@ -129,8 +129,6 @@ export default function Neighborhoods() {
               let targetCount = countsMap[rawName] || 0;
               if (rawName === "Downtown Squamish") {
                 targetCount = countsMap["Downtown Squamish"] || 0;
-              } else if (rawName === "Brennan Centre") {
-                targetCount = countsMap["Brennan Center"] || 0;
               }
 
               return (
