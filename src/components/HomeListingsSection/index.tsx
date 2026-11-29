@@ -25,7 +25,10 @@ import { supabase } from "@/config/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { ListingFilters, FilterState } from "@/components/ListingFilters";
 import { ListingCard, Listing } from "@/components/ListingCard";
-import { serializeFilters } from "@/lib/utils";
+import {
+  normalizeListingSearchQuery,
+  serializeFilters,
+} from "@/lib/utils";
 import { DeferredMount } from "@/components/DeferredMount";
 
 // AI chatbot chunk is fetched separately, after page load, only when needed
@@ -96,10 +99,13 @@ export function HomeListingsSection({ user }: { user: any }) {
 
       // 3. Global Filters (Apply to both)
       if (appliedFilters.searchQuery) {
+        const normalizedSearchQuery = normalizeListingSearchQuery(
+          appliedFilters.searchQuery,
+        );
         query = query.or(
-          `civic_address.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%${
+          `civic_address.ilike.%${normalizedSearchQuery}%,neighbourhood.ilike.%${normalizedSearchQuery}%${
             !appliedFilters.propertiesOnly
-              ? `,mls_number.ilike.%${appliedFilters.searchQuery}%`
+              ? `,mls_number.ilike.%${normalizedSearchQuery}%`
               : ""
           }`,
         );

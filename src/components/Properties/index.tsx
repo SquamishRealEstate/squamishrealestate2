@@ -8,7 +8,10 @@ import Navbar from "../Navbar";
 import { AuthGuard } from "../Auth/authGuard";
 import { ListingFilters, FilterState } from "@/components/ListingFilters";
 import { ListingCard, Listing } from "@/components/ListingCard";
-import { deserializeFilters } from "@/lib/utils";
+import {
+  deserializeFilters,
+  normalizeListingSearchQuery,
+} from "@/lib/utils";
 import { DeferredMount } from "@/components/DeferredMount";
 
 // AI chatbot chunk is fetched separately, after page load, only when needed
@@ -86,11 +89,14 @@ function AllListingsPage({
 
       // These apply to BOTH market and off-market
       if (appliedFilters.searchQuery) {
+        const normalizedSearchQuery = normalizeListingSearchQuery(
+          appliedFilters.searchQuery,
+        );
         // Off-market might not have MLS numbers, so handle safely
         query = query.or(
-          `civic_address.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%${
+          `civic_address.ilike.%${normalizedSearchQuery}%,neighbourhood.ilike.%${normalizedSearchQuery}%${
             !appliedFilters.propertiesOnly
-              ? `,mls_number.ilike.%${appliedFilters.searchQuery}%`
+              ? `,mls_number.ilike.%${normalizedSearchQuery}%`
               : ""
           }`,
         );

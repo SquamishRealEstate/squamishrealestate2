@@ -262,6 +262,11 @@ export const formatTimePST = (timestamp: string): string => {
 
 import { FilterState } from "@/components/ListingFilters";
 
+export function normalizeListingSearchQuery(query: string): string {
+  // Accept the Canadian spelling while preserving Paragon's canonical value.
+  return query.replace(/\bBrennan Centre\b/gi, "Brennan Center");
+}
+
 export function serializeFilters(filters: FilterState): string {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {
