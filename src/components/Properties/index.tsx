@@ -7,8 +7,8 @@ import { supabase } from "@/config/supabaseClient";
 import Navbar from "../Navbar";
 import { AuthGuard } from "../Auth/authGuard";
 import { ListingFilters, FilterState } from "@/components/ListingFilters";
-import { ListingCard, Listing } from "@/components/ListingCard";
-import { deserializeFilters } from "@/lib/utils";
+import { ListingCard } from "@/components/ListingCard";
+import { deserializeFilters, buildListingSearchOr } from "@/lib/utils";
 import { DeferredMount } from "@/components/DeferredMount";
 
 // AI chatbot chunk is fetched separately, after page load, only when needed
@@ -86,14 +86,13 @@ function AllListingsPage({
 
       // These apply to BOTH market and off-market
       if (appliedFilters.searchQuery) {
-        // Off-market might not have MLS numbers, so handle safely
-        query = query.or(
-          `civic_address.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%${
-            !appliedFilters.propertiesOnly
-              ? `,mls_number.ilike.%${appliedFilters.searchQuery}%`
-              : ""
-          }`,
+        const searchOrFilter = buildListingSearchOr(
+          appliedFilters.searchQuery,
+          appliedFilters.propertiesOnly,
         );
+        if (searchOrFilter) {
+          query = query.or(searchOrFilter);
+        }
       }
 
       if (appliedFilters.bedrooms)
@@ -117,58 +116,20 @@ function AllListingsPage({
       const sortColumn = appliedFilters.propertiesOnly
         ? "civic_address"
         : "listing_date";
-      const { data, count } = await query
+      const { data, count, error } = await query
         .order(sortColumn, {
           ascending: appliedFilters.propertiesOnly ? true : false,
         })
         .range(from, to);
 
-      setListings(data || []);
-      setTotalPages(Math.ceil((count ?? 0) / ITEMS_PER_PAGE));
+      if (error) {
+        console.error("Error fetching properties listings:", error);
+      } else {
+        setListings(data || []);
+        setTotalPages(Math.ceil((count ?? 0) / ITEMS_PER_PAGE));
+      }
       setLoading(false);
       window.scrollTo({ top: 0, behavior: "smooth" });
-
-      // if (!user) {
-      //   query = query.in("market_status", ["Active"]);
-      // } else if (appliedFilters.status.length > 0) {
-      //   query = query.in("market_status", appliedFilters.status);
-      // }
-
-      // if (appliedFilters.searchQuery) {
-      //   query = query.or(
-      //     `civic_address.ilike.%${appliedFilters.searchQuery}%,mls_number.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%`,
-      //   );
-      // }
-      // if (appliedFilters.category.length > 0)
-      //   query = query.in("property_category", appliedFilters.category);
-      // if (appliedFilters.bedrooms)
-      //   query = query.gte("bedrooms", parseInt(appliedFilters.bedrooms));
-      // if (appliedFilters.bathrooms)
-      //   query = query.gte("full_baths", parseInt(appliedFilters.bathrooms));
-      // if (appliedFilters.minPrice)
-      //   query = query.gte("asking_price", parseFloat(appliedFilters.minPrice));
-      // if (appliedFilters.maxPrice)
-      //   query = query.lte("asking_price", parseFloat(appliedFilters.maxPrice));
-      // if (appliedFilters.minArea)
-      //   query = query.gte("total_floor_area", parseInt(appliedFilters.minArea));
-      // if (appliedFilters.maxArea)
-      //   query = query.lte("total_floor_area", parseInt(appliedFilters.maxArea));
-      // if (appliedFilters.minLot)
-      //   query = query.gte("lot_size", parseInt(appliedFilters.minLot));
-      // if (appliedFilters.maxLot)
-      //   query = query.lte("lot_size", parseInt(appliedFilters.maxLot));
-      // if (appliedFilters.minYear)
-      //   query = query.gte("year_built", parseInt(appliedFilters.minYear));
-      // if (appliedFilters.maxYear)
-      //   query = query.lte("year_built", parseInt(appliedFilters.maxYear));
-
-      // const { data, count } = await query
-      //   .order("listing_date", { ascending: false })
-      //   .range(from, to);
-      // setListings(data || []);
-      // setTotalPages(Math.ceil((count ?? 0) / ITEMS_PER_PAGE));
-      // setLoading(false);
-      // window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     fetchListings();

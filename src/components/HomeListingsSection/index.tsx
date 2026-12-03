@@ -25,7 +25,7 @@ import { supabase } from "@/config/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { ListingFilters, FilterState } from "@/components/ListingFilters";
 import { ListingCard, Listing } from "@/components/ListingCard";
-import { serializeFilters } from "@/lib/utils";
+import { serializeFilters, buildListingSearchOr } from "@/lib/utils";
 import { DeferredMount } from "@/components/DeferredMount";
 
 // AI chatbot chunk is fetched separately, after page load, only when needed
@@ -96,13 +96,13 @@ export function HomeListingsSection({ user }: { user: any }) {
 
       // 3. Global Filters (Apply to both)
       if (appliedFilters.searchQuery) {
-        query = query.or(
-          `civic_address.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%${
-            !appliedFilters.propertiesOnly
-              ? `,mls_number.ilike.%${appliedFilters.searchQuery}%`
-              : ""
-          }`,
+        const searchOrFilter = buildListingSearchOr(
+          appliedFilters.searchQuery,
+          appliedFilters.propertiesOnly,
         );
+        if (searchOrFilter) {
+          query = query.or(searchOrFilter);
+        }
       }
       if (appliedFilters.bedrooms)
         query = query.gte("bedrooms", parseInt(appliedFilters.bedrooms));
@@ -129,75 +129,15 @@ export function HomeListingsSection({ user }: { user: any }) {
         ascending: appliedFilters.propertiesOnly,
       });
 
-      if (!error) {
+      if (error) {
+        console.error("Error fetching homepage preview listings:", error);
+      } else {
         setListings(data || []);
       }
       setLoading(false);
     }
 
     fetchPreviewListings();
-
-    // Strict limit of 4 items for the homepage preview
-    //   let query = supabase.from("all_listings").select("*").limit(4);
-
-    //   // Apply public/private status filters
-    //   if (!user) {
-    //     query = query.in("market_status", ["Active"]);
-    //   } else if (appliedFilters.status.length > 0) {
-    //     query = query.in("market_status", appliedFilters.status);
-    //   }
-
-    //   // Apply identical database filter logic as the main page
-    //   if (appliedFilters.searchQuery) {
-    //     query = query.or(
-    //       `civic_address.ilike.%${appliedFilters.searchQuery}%,mls_number.ilike.%${appliedFilters.searchQuery}%,neighbourhood.ilike.%${appliedFilters.searchQuery}%`,
-    //     );
-    //   }
-    //   if (appliedFilters.category.length > 0) {
-    //     query = query.in("property_category", appliedFilters.category);
-    //   }
-    //   if (appliedFilters.bedrooms) {
-    //     query = query.gte("bedrooms", parseInt(appliedFilters.bedrooms));
-    //   }
-    //   if (appliedFilters.bathrooms) {
-    //     query = query.gte("full_baths", parseInt(appliedFilters.bathrooms));
-    //   }
-    //   if (appliedFilters.minPrice) {
-    //     query = query.gte("asking_price", parseFloat(appliedFilters.minPrice));
-    //   }
-    //   if (appliedFilters.maxPrice) {
-    //     query = query.lte("asking_price", parseFloat(appliedFilters.maxPrice));
-    //   }
-    //   if (appliedFilters.minArea) {
-    //     query = query.gte("total_floor_area", parseInt(appliedFilters.minArea));
-    //   }
-    //   if (appliedFilters.maxArea) {
-    //     query = query.lte("total_floor_area", parseInt(appliedFilters.maxArea));
-    //   }
-    //   if (appliedFilters.minLot) {
-    //     query = query.gte("lot_size", parseInt(appliedFilters.minLot));
-    //   }
-    //   if (appliedFilters.maxLot) {
-    //     query = query.lte("lot_size", parseInt(appliedFilters.maxLot));
-    //   }
-    //   if (appliedFilters.minYear) {
-    //     query = query.gte("year_built", parseInt(appliedFilters.minYear));
-    //   }
-    //   if (appliedFilters.maxYear) {
-    //     query = query.lte("year_built", parseInt(appliedFilters.maxYear));
-    //   }
-
-    //   const { data, error } = await query.order("listing_date", {
-    //     ascending: false,
-    //   });
-
-    //   if (!error) {
-    //     setListings(data || []);
-    //   }
-    //   setLoading(false);
-    // }
-
-    // fetchPreviewListings();
   }, [appliedFilters, user]);
 
   // When "View All Matching Properties" is clicked:

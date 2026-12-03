@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce"; // Adjust import path as needed
@@ -29,6 +29,26 @@ interface ListingFiltersProps {
   user: any;
 }
 
+function areFiltersEqual(a: FilterState, b: FilterState): boolean {
+  if (a.propertiesOnly !== b.propertiesOnly) return false;
+  if (a.searchQuery !== b.searchQuery) return false;
+  if (a.bedrooms !== b.bedrooms) return false;
+  if (a.bathrooms !== b.bathrooms) return false;
+  if (a.minPrice !== b.minPrice) return false;
+  if (a.maxPrice !== b.maxPrice) return false;
+  if (a.minLot !== b.minLot) return false;
+  if (a.maxLot !== b.maxLot) return false;
+  if (a.minArea !== b.minArea) return false;
+  if (a.maxArea !== b.maxArea) return false;
+  if (a.minYear !== b.minYear) return false;
+  if (a.maxYear !== b.maxYear) return false;
+  if (a.category.length !== b.category.length) return false;
+  if (a.category.some((c, i) => c !== b.category[i])) return false;
+  if (a.status.length !== b.status.length) return false;
+  if (a.status.some((s, i) => s !== b.status[i])) return false;
+  return true;
+}
+
 export function ListingFilters({
   initialValues,
   onChange,
@@ -54,6 +74,13 @@ export function ListingFilters({
   const [minYear, setMinYear] = useState(initialValues.minYear);
   const [maxYear, setMaxYear] = useState(initialValues.maxYear);
 
+  // Keep a ref to track what this component last emitted to onChange
+  // to prevent parent re-renders from echoing stale debounced values
+  // and wiping out the user's active keystrokes/spaces.
+  const lastEmittedRef = useRef<FilterState | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
   // Debounce the typed text/number states so they don't hammer Supabase
   const debouncedSearchQuery = useDebounce(searchQuery);
   const debouncedMinPrice = useDebounce(minPrice);
@@ -65,8 +92,11 @@ export function ListingFilters({
   const debouncedMinYear = useDebounce(minYear);
   const debouncedMaxYear = useDebounce(maxYear);
 
-  // Sync up states if initialValues change externally
+  // Sync up states ONLY if initialValues change externally (not an echo of our own emission)
   useEffect(() => {
+    if (lastEmittedRef.current && areFiltersEqual(lastEmittedRef.current, initialValues)) {
+      return;
+    }
     setpropertiesOnly(initialValues.propertiesOnly);
     setSearchQuery(initialValues.searchQuery);
     setCategory(initialValues.category);
@@ -85,7 +115,7 @@ export function ListingFilters({
 
   // Master Effect: Fires onChange automatically whenever an instant or debounced value mutates
   useEffect(() => {
-    onChange({
+    const nextFilters: FilterState = {
       propertiesOnly,
       searchQuery: debouncedSearchQuery,
       category,
@@ -100,7 +130,9 @@ export function ListingFilters({
       maxLot: debouncedMaxLot,
       minYear: debouncedMinYear,
       maxYear: debouncedMaxYear,
-    });
+    };
+    lastEmittedRef.current = nextFilters;
+    onChangeRef.current(nextFilters);
   }, [
     propertiesOnly,
     debouncedSearchQuery,

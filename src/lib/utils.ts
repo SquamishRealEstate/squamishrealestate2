@@ -314,6 +314,82 @@ export function deserializeFilters(searchParams: any, user: any): FilterState {
   };
 }
 
+/**
+ * Normalizes freeform user search input into valid Supabase PostgREST `.or()` filter syntax.
+ * Handles:
+ * - Missing spaces between street number and street name (e.g. "1824Willow" -> "1824 Willow")
+ * - Punctuation/hyphens (e.g. "1824-Willow", "1824 Willow, Squamish")
+ * - Out-of-order or multi-word queries (e.g. %1824%Willow% and %Willow%1824%)
+ * - City / province keywords ("Squamish", "BC")
+ * - MLS® numbers (e.g. "R3180637")
+ */
+export function buildListingSearchOr(
+  searchQuery: string,
+  propertiesOnly: boolean,
+): string | null {
+  if (!searchQuery) return null;
+
+  // Sanitize: strip commas, quotes, and parentheses which break PostgREST .or() syntax
+  const sanitized = searchQuery
+    .replace(/[,()"]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!sanitized) return null;
+
+  // Normalize: split digit-letter boundaries (e.g. "1824Willow" -> "1824 Willow")
+  // while preserving MLS IDs (letters before digits, e.g. "R3180637")
+  const normalized = sanitized
+    .replace(/([0-9]+)([a-zA-Z]+)/g, "$1 $2")
+    .replace(/([a-zA-Z]{2,})([0-9]+)/g, "$1 $2")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const words = normalized.split(" ").filter(Boolean);
+  const clauses: string[] = [];
+
+  // 1. Direct matches on sanitized and normalized strings
+  clauses.push(`civic_address.ilike.%${sanitized}%`);
+  if (normalized !== sanitized) {
+    clauses.push(`civic_address.ilike.%${normalized}%`);
+  }
+
+  // 2. Multi-word wildcard matches
+  if (words.length > 1) {
+    clauses.push(`civic_address.ilike.%${words.join("%")}%`);
+    clauses.push(`civic_address.ilike.%${words.slice().reverse().join("%")}%`);
+
+    // If query includes "squamish", "bc", or "canada", also search without them
+    const filteredWords = words.filter(
+      (w) => !["squamish", "bc", "canada"].includes(w.toLowerCase()),
+    );
+    if (filteredWords.length > 0 && filteredWords.length < words.length) {
+      clauses.push(`civic_address.ilike.%${filteredWords.join("%")}%`);
+      if (filteredWords.length > 1) {
+        clauses.push(
+          `civic_address.ilike.%${filteredWords.slice().reverse().join("%")}%`,
+        );
+      }
+    }
+  }
+
+  // 3. Neighbourhood matches
+  clauses.push(`neighbourhood.ilike.%${sanitized}%`);
+  if (normalized !== sanitized) {
+    clauses.push(`neighbourhood.ilike.%${normalized}%`);
+  }
+
+  // 4. MLS number match (market listings only)
+  if (!propertiesOnly) {
+    const rawNoSpace = searchQuery.replace(/[^a-zA-Z0-9]/g, "");
+    if (rawNoSpace) {
+      clauses.push(`mls_number.ilike.%${rawNoSpace}%`);
+    }
+  }
+
+  return Array.from(new Set(clauses)).join(",");
+}
+
 // Helper to clean suffix and convert to Title Case (e.g., "ALDER PL" -> "Alder")
 // export function cleanStreetName(streetPhrase: string) {
 //   if (!streetPhrase) return "";

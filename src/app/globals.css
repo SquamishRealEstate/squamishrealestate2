@@ -219,8 +219,9 @@
 
   /* Frosted glass effect */
   .frosted-glass {
-    background: #ffffffd9;
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .frosted-glass-dark {
