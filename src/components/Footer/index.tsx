@@ -57,7 +57,7 @@ export default function Footer() {
                   target="_blank"
                   className="hover:text-secondary-foreground transition-colors"
                 >
-                  Neighborhoods
+                  Neighbourhoods
                 </Link>
               </li>
             </ul>
@@ -122,7 +122,7 @@ export default function Footer() {
 
         <div className="border-t border-secondary-foreground/20 mt-8 pt-8 text-center text-sm text-secondary-foreground/60">
           <p>
-            &copy; Sean Brawely PREC* 2026. All rights reserved. RE/MAX Masters
+            &copy; Sean Brawley PREC* 2026. All rights reserved. RE/MAX Masters
             Realty
           </p>
         </div>

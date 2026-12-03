@@ -207,7 +207,7 @@ export function ListingFilters({
         <div className="relative">
           <Input
             type="text"
-            placeholder="Search address, MLS® number, or neighborhood..."
+            placeholder="Search address, MLS® number, or neighbourhood..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary bg-gray-50/50 transition-all placeholder:text-gray-400"

@@ -106,7 +106,7 @@ export const Neighborhood = ({
       <div className="h-screen flex flex-col items-center justify-center bg-background">
         <Loader2 className="animate-spin text-primary mb-2" />
         <p className="text-[10px] uppercase tracking-widest font-bold text-secondary">
-          Loading Neighborhood...
+          Loading Neighbourhood...
         </p>
       </div>
     );
@@ -180,7 +180,7 @@ export const Neighborhood = ({
             href="/neighborhoods"
             className="flex items-center gap-1 hover:text-primary transition-colors duration-200"
           >
-            <Map size={12} /> Neighborhoods
+            <Map size={12} /> Neighbourhoods
           </Link>
           <ChevronRight size={11} className="text-muted-foreground/40" />
           <span className="text-foreground/80 truncate max-w-[180px]">
@@ -356,7 +356,7 @@ export const Neighborhood = ({
             ) : (
               /* Fallback state */
               <div className="rounded-2xl border border-dashed border-border bg-card/30 h-full min-h-[400px] flex items-center justify-center text-muted-foreground text-sm">
-                No photos available for this neighborhood.
+                No photos available for this neighbourhood.
               </div>
             )}
           </div>

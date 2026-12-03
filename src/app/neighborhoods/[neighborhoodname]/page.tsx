@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 
   const name = neighborhood?.name || formatName(neighborhoodname);
-  const title = `${name} Homes for Sale & Neighborhood Guide | Squamish Real Estate`;
+  const title = `${name} Homes for Sale & Neighbourhood Guide | Squamish Real Estate`;
   const description = `Explore ${name}, Squamish BC: homes for sale, price trends, property types, and local insights with Squamish real estate agent Sean Brawley.`;
   const canonical = `https://squamish.realestate/neighborhoods/${neighborhoodname}`;
 

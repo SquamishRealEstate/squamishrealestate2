@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         destination: "/privacy-statement",
         permanent: true,
       },
+      {
+        source: "/neighborhoods/brennan-centre",
+        destination: "/neighborhoods/brennan-center",
+        permanent: true,
+      },
     ];
   },
   images: {

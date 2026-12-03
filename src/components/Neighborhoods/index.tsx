@@ -109,7 +109,7 @@ export default function Neighborhoods() {
             Explore Squamish
           </h2>
           <div className="text-sm uppercase tracking-widest text-primary font-bold mb-3">
-            Sectors & Neighborhoods
+            Sectors & Neighbourhoods
           </div>
           {/* Decorative divider fading from primary (Forest Green) to accent (Cedar) */}
           <span className="block w-20 h-1 bg-gradient-to-r from-primary to-accent rounded mx-auto sm:mx-0 mb-4"></span>
@@ -129,8 +129,6 @@ export default function Neighborhoods() {
               let targetCount = countsMap[rawName] || 0;
               if (rawName === "Downtown Squamish") {
                 targetCount = countsMap["Downtown Squamish"] || 0;
-              } else if (rawName === "Brennan Centre") {
-                targetCount = countsMap["Brennan Center"] || 0;
               }
 
               return (
