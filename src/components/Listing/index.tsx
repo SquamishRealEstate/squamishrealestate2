@@ -582,7 +582,7 @@ export const ListingDetailPage = ({
                       </span>
                     )}
                   </div>
-                  <div className="p-2 pb-8 text-right">
+                  <div className="p-2 pb-2 text-right">
                     <p className="text-xs md:text-sm">
                       Listing By{" "}
                       <span className="font-bold italic">
@@ -605,6 +605,41 @@ export const ListingDetailPage = ({
                       accuracy{" "}
                     </p>
                   </div>
+                  {listing.virtual_tour?.includes("youtu.be") ? (
+                    <>
+                      <div className="p-2 pb-8 border-b-2 border-grayborder">
+                        <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground mb-3 tracking-tight">
+                          Virtual Tour
+                        </h2>
+                        <iframe
+                          width="100%"
+                          height="315"
+                          className="w-full aspect-video md:aspect-auto md:h-[480px]"
+                          src={`https://www.youtube.com/embed/${listing.virtual_tour.split("youtu.be/")[1]}`}
+                          title="YouTube video player"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        ></iframe>
+                      </div>
+                    </>
+                  ) : listing.virtual_tour?.includes("matterport") ? (
+                    <>
+                      <div className="p-2 pb-8 border-b-2 border-grayborder">
+                        <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground mb-3 tracking-tight">
+                          Virtual Tour
+                        </h2>
+                        <iframe
+                          width="100%"
+                          height="315"
+                          className="w-full aspect-video md:aspect-auto md:h-[480px]"
+                          src={listing.virtual_tour}
+                          title="Virtual tour"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        ></iframe>
+                      </div>
+                    </>
+                  ) : (
+                    <></>
+                  )}
                   <AuthGuard renderPrivate={false}>
                     {(user) => {
                       return (
@@ -744,39 +779,6 @@ export const ListingDetailPage = ({
                       </AuthGuard>
                     </div>
                   </div>
-                  {listing.virtual_tour?.includes("youtu.be") ? (
-                    <>
-                      <div className="p-2 pb-8 border-b-2 border-grayborder">
-                        <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground mb-3 tracking-tight">
-                          Virtual Tour
-                        </h2>
-                        <iframe
-                          width="100%"
-                          height="315"
-                          src={`https://www.youtube.com/embed/${listing.virtual_tour.split("youtu.be/")[1]}`}
-                          title="YouTube video player"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        ></iframe>
-                      </div>
-                    </>
-                  ) : listing.virtual_tour?.includes("matterport") ? (
-                    <>
-                      <div className="p-2 pb-8 border-b-2 border-grayborder">
-                        <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground mb-3 tracking-tight">
-                          Virtual Tour
-                        </h2>
-                        <iframe
-                          width="100%"
-                          height="315"
-                          src={listing.virtual_tour}
-                          title="YouTube video player"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        ></iframe>
-                      </div>
-                    </>
-                  ) : (
-                    <></>
-                  )}
                 </div>
 
                 <div className="lg:w-1/3 lg:pl-8">
